@@ -1,0 +1,20 @@
+{% extends "sentinel/shell.html" %}
+{% load static %}
+{% block title %}System Health · Sentinel{% endblock %}
+{% block heading %}System Health{% endblock %}
+{% block page %}
+<main class="page">
+  <section class="panel" aria-labelledby="health-title">
+    <div class="section-head"><h2 id="health-title" class="section-title">System health</h2>
+      <span class="small strong" id="health-overall" role="status">CHECKING…</span>
+      <button type="button" class="btn btn-sm" id="health-details-toggle" aria-expanded="false" aria-controls="health-details">Show details</button></div>
+    <div class="health-strip" id="health-strip"><p class="empty">Checking system health…</p></div>
+    <div class="hidden" id="health-details">
+      <p class="small muted" id="health-checked" style="margin-top:12px"></p>
+      <div class="scroll scroll-360" id="health"><p class="empty">Checking system health…</p></div>
+    </div>
+    <p class="data-na" style="margin-top:12px">Latency and throughput per service: <b>Data Not Available</b> — the health checks report a state and a message, not timings.</p>
+  </section>
+
+</main>
+{% endblock %}
