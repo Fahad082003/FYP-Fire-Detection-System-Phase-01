@@ -38,9 +38,9 @@ Database ka schema poore project wala hai (saari tables), is liye yahi database 
 3. Admin sab kuch kar sakta hai; Operator dekh aur incident resolve kar sakta hai, lekin cameras nahi badal sakta.
 
 ### 2. Camera add karna (Admin)
-1. **Live Cameras** page par **+ Camera** dabayein, company chunein, IP, password aur camera number likhein (link khud banta hai).
-2. Naam, zone (jaise `Ground Floor - Lobby`), type (CCTV/Drone) aur stream link bharein.
-3. Format: browser mein chalne wala link ho to **Mjpeg**, **Hls** ya **Mp4**; RTSP link ho to **Simulated** (browser RTSP nahi chala sakta, AI phir bhi parhti hai).
+1. **Live Cameras** page par **+ Camera** dabayein. Id, naam, type (CCTV/Drone) aur area (jaise `Ground Floor - Lobby`) likhein.
+2. **Camera company** chunein (Imou / Dahua ya Hikvision), phir IP, password aur camera number: link khud banta hai. NVR ho to NVR ka IP, aur har camera ka number alag (1, 2, 3...). Ghalat number = ghalat camera ki video.
+3. Doosri company ya apna link: **Other: I have the link**. Format **Mjpeg**, **Hls** ya **Mp4**; RTSP link ke liye **Mjpeg** (video bhi dikhe, `start.ps1` ka converter khud chalta hai) ya **Simulated** (sirf AI ke dabbe).
 4. Save karein. AI service ek minute ke andar naya camera parhna shuru kar deti hai. Password dashboard par `***` dikhta hai.
 5. Edit ya Delete bhi isi page se (delete se pehle tasdeeq poochi jati hai).
 
@@ -62,7 +62,7 @@ Asli IP camera na ho to: `ai-service\.venv\Scripts\python ai-service\tools\mjpeg
 3. Khatra khatam ho to **Resolve**. Alarm ruk jata hai.
 
 ### 6. Overview aur System Health
-1. **Overview**: building status (Safe / Warning / Emergency), cameras, open incidents, aur cameras ki wall.
+1. **Overview**: building status (Safe / Needs your attention / Emergency), cameras, open incidents, aur cameras ki wall.
 2. Upar status banner batata hai ke AI aur live link theek hain ya nahi.
 3. **System Health**: Database, Django, AI service, AI models, cameras aur live updates ki haalat (Show details se poori table).
 
@@ -83,7 +83,7 @@ Is repo ke nateeje (2026-12-18): Django **148 OK**, browser e2e **14/14**. Yeh e
 
 ## Tasveerein
 
-Tasveerein poore project ki hain, is liye un ke menu mein kuch aise items bhi dikhte hain jo is phase mein nahi.
+Tasveerein isi repo ki hain (2026-12-28), farzi (simulated) data ke saath.
 
 **Camera tile (AI boxes)**
 
@@ -117,10 +117,14 @@ Tasveerein poore project ki hain, is liye un ke menu mein kuch aise items bhi di
 
 ![Phone par Overview](images/ui-phone-overview.png)
 
-**Settings (cameras)** (purani tasveer: ab yeh form Live Cameras page par hai)
+**Camera add karna (+ Camera)**
 
-![Settings (cameras)](images/ui-settings.png)
+![Camera add karna](images/ui-camera-form.png)
+
+**System Health**
+
+![System Health](images/ui-notifications.png)
 
 ## Hadein
 
-Production-ready ya safety-certified nahi. Abhi test nahi hua: asli RTSP camera, asli aag ki footage par lambi testing, aur tablet layout.
+Production-ready ya safety-certified nahi. Abhi test nahi hua: asli RTSP camera par lamba test, asli aag ki footage par lambi testing, aur tablet layout.
