@@ -239,6 +239,7 @@ class PreflightTests(SimpleTestCase):
         real = control.importlib.util.find_spec
         with mock.patch.object(control.importlib.util, "find_spec", lambda n: None if n == "uvicorn" else real(n)):
             self.assertIn("Dependencies missing in sentinel-django\\.venv: uvicorn", control.preflight(self.dir))
+        self.assertIn("ai-service\\.venv is missing", control.preflight(self.dir))
         ai = self.dir / "ai-service" / ".venv" / "Scripts"
         ai.mkdir(parents=True)
         shutil.copy(sys.executable, ai / "python.exe")  # a venv launcher without its pyvenv.cfg: a broken AI python
@@ -251,7 +252,7 @@ class PreflightTests(SimpleTestCase):
         env = {"SENTINEL_NO_DOTENV": "1", "Jwt__SigningKey": "test-only-signing-key-0123456789abcdef",
                "ConnectionStrings__Sentinel": "Server=127.0.0.1,1;Database=test_unreachable;User Id=u;Password=Pw-never-shown-42;"
                                               "TrustServerCertificate=True;Connect Timeout=3"}
-        with mock.patch.dict(os.environ, env):
+        with mock.patch.dict(os.environ, env), mock.patch.object(control, "missing_packages", return_value=[]):
             problem = control.preflight(control.sv.ROOT, secrets=["Pw-never-shown-42"])
         self.assertRegex(problem, r"^Database unavailable: cannot connect \(\w+\)\. Is SQL Server running")
         self.assertNotIn("Pw-never-shown-42", problem)
@@ -276,12 +277,12 @@ class ChildrenTests(SimpleTestCase):
         with_sim = self.children(simulator=True)
         sim = with_sim[-1]
         self.assertEqual(sim["name"], "simulator")
-        self.assertEqual(sim["env"], self.KEYS)
+        self.assertEqual(sim["env"], {"Device__ApiKey": self.KEYS["Device__ApiKey"]})  # this phase's simulator sends camera frames only
         self.assertTrue(sim["restart"])  # it exits until the server answers; restarted by the policy
         for c in with_sim:
             self.assertFalse(set(self.KEYS.values()) & set(c["cmd"]), c["name"])
-        with self.assertRaisesRegex(SystemExit, "The simulator needs Device__ApiKey and Device__SensorApiKey"):
-            self.children(simulator=True, keys={"Device__ApiKey": "device-key-for-test"})
+        with self.assertRaisesRegex(SystemExit, "Device__ApiKey"):
+            self.children(simulator=True, keys={})
 
     def test_a_large_log_is_rotated_once(self):
         with tempfile.TemporaryDirectory() as tmp:
