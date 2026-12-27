@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import api, views
 
@@ -7,9 +8,10 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("login", views.login, name="login"),
     path("logout", views.logout, name="logout"),
-    *[path(page, views.section, {"page": page}, name=page) for page in ("cameras", "incidents")],
+    path("incidents", views.section, {"page": "incidents"}, name="incidents"),
     path("ai", views.ai, name="ai"),
-    path("devices", views.devices, name="devices"),
+    path("cameras", views.cameras, name="cameras"),
+    path("devices", RedirectView.as_view(pattern_name="cameras", query_string=True)),  # the old Settings page
     path("notifications", views.notifications_page, name="notifications"),
     path("api/events", views.event_stream, name="events"),
     path("health", api.health, name="health"),

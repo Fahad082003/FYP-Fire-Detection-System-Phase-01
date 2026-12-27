@@ -20,7 +20,7 @@ from rest_framework.utils.encoders import JSONEncoder
 from . import ai_client, events, services
 from .api import AnalyzeThrottle, LoginThrottle
 from .forms import CameraForm, LoginForm, existing_zones
-from .models import CameraFeed, FeedType, StreamFormat
+from .models import CameraFeed, CameraStatus, FeedType, StreamFormat
 from .rules import mask_credentials
 from .security import is_operator
 
@@ -62,7 +62,7 @@ def dashboard(request):
 
 @login_required
 def section(request, page):
-    """The pages that are views of the live state (cameras, incidents): the
+    """A page that is a view of the live state only (incidents): the
     browser fills them from the event stream and the APIs, like the dashboard."""
     return render(request, f"sentinel/{page}.html", {"page": page})
 
@@ -88,12 +88,9 @@ def ai(request):
 
 
 @login_required
-def devices(request):
-    """Admin device setup: a customer's own cameras (name, zone, stream link) instead of the demo list."""
-    camera = None
-    if request.GET.get("edit"):
-        camera = CameraFeed.objects.filter(pk=request.GET["edit"]).first()
-    show_form = request.user.is_admin and ("add" in request.GET or camera is not None)
+def cameras(request):
+    """Live Cameras; an Admin also adds (?add), edits (?edit=id) and deletes cameras here."""
+    camera = CameraFeed.objects.filter(pk=request.GET["edit"]).first() if request.GET.get("edit") else None
     form = None
     if request.method == "POST":
         if not request.user.is_admin:
@@ -103,24 +100,23 @@ def devices(request):
             if target:
                 services.delete_camera(target)
                 messages.success(request, f"Camera deleted: {target.name}")
-            return redirect("devices")
-        else:
-            form = CameraForm(request.POST, camera=camera)
-        if form is not None and form.is_valid():
+            return redirect("cameras")
+        form = CameraForm(request.POST, camera=camera)
+        if form.is_valid():
             saved = services.save_camera(form, camera)
             messages.success(request, f"Camera saved: {saved.name} ({saved.location_zone})")
-            return redirect("devices")
-        show_form = form is not None
-    elif show_form:
-        initial = {"feed_type": FeedType.CCTV, "stream_format": StreamFormat.SIMULATED}
+            return redirect("cameras")
+    elif request.user.is_admin and ("add" in request.GET or camera):
+        initial = {"feed_type": FeedType.CCTV, "stream_format": StreamFormat.SIMULATED, "maker": "imou", "camera_channel": 1}
         if camera:
             initial = {"id": camera.id, "name": camera.name, "feed_type": camera.feed_type, "location_zone": camera.location_zone,
-                       "stream_url": mask_credentials(camera.stream_url), "stream_format": camera.stream_format}
+                       "stream_url": mask_credentials(camera.stream_url), "stream_format": camera.stream_format, "maker": ""}
         form = CameraForm(initial=initial, camera=camera)
-    return render(request, "sentinel/devices.html", {
-        "page": "devices", "cameras": [(c, mask_credentials(c.stream_url)) for c in services.cameras()],
-        "form": form if show_form else None, "editing": camera, "zones": existing_zones(),
-        "feed_types": FeedType.choices, "formats": StreamFormat.choices})
+    context = {"page": "cameras", "form": form, "editing": camera}
+    if request.user.is_admin:
+        context.update(setup_cameras=[(c, mask_credentials(c.stream_url)) for c in services.cameras()], zones=existing_zones(),
+                       feed_types=FeedType.choices, formats=StreamFormat.choices)
+    return render(request, "sentinel/cameras.html", context)
 
 
 @login_required
@@ -158,6 +154,12 @@ async def event_stream(request):
 
 
 # ---------------------------------------------------------------- MJPEG relay
+async def _status_from_video(camera, status):
+    """Without the AI service nothing else knows whether a camera works: the last time somebody opened its video decides."""
+    if not settings.SENTINEL["AI_ENABLED"] and camera.status != status:
+        await CameraFeed.objects.filter(pk=camera.id).aupdate(status=status)
+
+
 async def camera_stream(request, camera_id):
     """Same-origin MJPEG relay for CCTV/drone feeds, shown in <img>. The session cookie authenticates it."""
     user = await request.auser()
@@ -166,13 +168,20 @@ async def camera_stream(request, camera_id):
     camera = await CameraFeed.objects.filter(pk=camera_id).afirst()
     if camera is None:
         return HttpResponse(f"Camera '{camera_id}' not found.", status=404)
-    if camera.stream_format != StreamFormat.MJPEG or urlsplit(camera.stream_url).scheme not in ("http", "https"):
+    source, scheme = camera.stream_url, urlsplit(camera.stream_url).scheme
+    if camera.stream_format == StreamFormat.MJPEG and scheme in ("rtsp", "rtsps"):  # browsers cannot play RTSP: the relay converts it
+        source = urllib.request.Request(f"{settings.SENTINEL['VIDEO_RELAY_URL']}/{camera.id}",
+                                        headers={"X-Device-Key": settings.SENTINEL["DEVICE_API_KEY"] or ""})
+    elif camera.stream_format != StreamFormat.MJPEG or scheme not in ("http", "https"):
         return HttpResponse("Proxy supports http(s) MJPEG feeds only; play HLS/MP4 directly.", status=400)
     try:
-        upstream = await asyncio.to_thread(urllib.request.urlopen, camera.stream_url, timeout=30)
+        upstream = await asyncio.to_thread(urllib.request.urlopen, source, timeout=30)
     except OSError as e:
         log.warning("MJPEG upstream for %s failed: %s", camera_id, e)
+        await _status_from_video(camera, CameraStatus.OFFLINE)
         return HttpResponse(status=502)
+
+    await _status_from_video(camera, CameraStatus.ONLINE)
 
     async def relay():
         try:

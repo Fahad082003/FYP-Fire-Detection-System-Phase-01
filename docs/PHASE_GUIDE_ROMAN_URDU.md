@@ -7,7 +7,7 @@ jo FYP roadmap ke mutabiq kaata gaya hai.
 
 ### FYP 1 | MID — Core Detection Pipeline
 - Project setup (`setup.ps1`, `start.ps1`, `stop.ps1`), SQL Server database (`SentinelDb`), login aur user roles (Admin / Operator)
-- Cameras add, edit aur delete karna (**Settings** page; CCTV ya Drone; MJPEG, HLS, MP4 ya Simulated; RTSP link AI service ke liye)
+- Cameras add, edit aur delete karna (**Live Cameras** page par **+ Camera**: Imou/Dahua ya Hikvision ka sirf IP aur password, link khud banta hai; CCTV ya Drone; MJPEG, HLS, MP4 ya Simulated; RTSP link AI service ke liye)
 - AI service: aag (fire), dhuwan (smoke) aur insaan (person) detection, bounding boxes ke saath (YOLOX-Tiny ONNX models, CPU par)
 - **AI Settings** page: AI service online hai ya nahi, kaun se models load hain, aur ek tasveer upload kar ke test
 - Basic incident banna: aag, dhuwan ya khatre mein insaan dikhe to incident khulta hai (severity ke saath) aur **Resolve** hota hai
@@ -38,7 +38,7 @@ Database ka schema poore project wala hai (saari tables), is liye yahi database 
 3. Admin sab kuch kar sakta hai; Operator dekh aur incident resolve kar sakta hai, lekin cameras nahi badal sakta.
 
 ### 2. Camera add karna (Admin)
-1. Menu mein **Settings** → **Add camera**.
+1. **Live Cameras** page par **+ Camera** dabayein, company chunein, IP, password aur camera number likhein (link khud banta hai).
 2. Naam, zone (jaise `Ground Floor - Lobby`), type (CCTV/Drone) aur stream link bharein.
 3. Format: browser mein chalne wala link ho to **Mjpeg**, **Hls** ya **Mp4**; RTSP link ho to **Simulated** (browser RTSP nahi chala sakta, AI phir bhi parhti hai).
 4. Save karein. AI service ek minute ke andar naya camera parhna shuru kar deti hai. Password dashboard par `***` dikhta hai.
@@ -117,7 +117,7 @@ Tasveerein poore project ki hain, is liye un ke menu mein kuch aise items bhi di
 
 ![Phone par Overview](images/ui-phone-overview.png)
 
-**Settings (cameras)**
+**Settings (cameras)** (purani tasveer: ab yeh form Live Cameras page par hai)
 
 ![Settings (cameras)](images/ui-settings.png)
 

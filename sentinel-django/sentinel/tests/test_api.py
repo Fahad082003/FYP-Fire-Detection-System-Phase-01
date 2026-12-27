@@ -188,7 +188,7 @@ class CameraTests(SentinelTestCase):
         seen = admin.get("/api/cameras/cam-at").json()["streamUrl"]
         self.assertEqual(seen, "rtsp://***@10.0.0.21:554/live")  # was rtsp://***@ss@10.0.0.21:554/live
         self.client.force_login(self.admin)
-        page = self.client.get("/devices").content.decode()
+        page = self.client.get("/cameras").content.decode()
         self.assertNotIn("p@ss", page)
         self.assertIn("rtsp://***@10.0.0.21:554/live", page)
         admin.put("/api/cameras/cam-at", {**body, "name": "At Gate 2", "streamUrl": seen}, format="json")

@@ -1,9 +1,10 @@
 """Camera-lost watchdog (port of CameraWatchdog.cs, including audit fixes D-16 and D-17).
 
 A camera that was sending frames and goes silent (power cut in a fire, cable, crashed AI service) raises one "camera lost"
-incident per silent period. Watched: every camera seen since the server started, plus, from start-up, every camera with a
+alert (Offline on the dashboard, no incident) per silent period. Watched: every camera seen since the server started, plus, from start-up, every camera with a
 stream link (the cameras the AI service reads), which gets CAMERA_STARTUP_GRACE_SECONDS to send its first frame.
-Simulated feeds without a link never alarm. CameraFeed.status follows the same rule: Offline when the silence crosses
+Simulated feeds without a link never alarm. Started without the AI (AI_ENABLED), a camera that never sent a frame
+does not alarm either; views.camera_stream then sets its status from the video. CameraFeed.status follows the same rule: Offline when the silence crosses
 CAMERA_LOST_SECONDS, Online on fresh frames.
 """
 import logging
@@ -75,6 +76,8 @@ class Watchdog:
         with self._lock:
             snapshot = list(self._last_frame.items())
         for camera_id, last in snapshot:
+            if not settings.SENTINEL["AI_ENABLED"] and camera_id in self._seeded:
+                continue  # started without the AI: nobody reads this camera, so silence says nothing about it
             silent = (now - last).total_seconds()
             if silent > limit:
                 with self._lock:

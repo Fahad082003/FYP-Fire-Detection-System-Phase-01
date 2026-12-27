@@ -66,7 +66,7 @@ class PasswordTests(SentinelTestCase):
 class PageTests(SentinelTestCase):
     def test_pages_need_a_login_and_the_login_page_signs_in(self):
         client = Client(enforce_csrf_checks=True)
-        for page in ("/", "/incidents", "/ai", "/devices"):
+        for page in ("/", "/incidents", "/ai", "/cameras"):
             self.assertRedirects(client.get(page), f"/login?next={page}", fetch_redirect_response=False)
         login = client.get("/login")
         token = login.cookies["csrftoken"].value
@@ -97,28 +97,40 @@ class PageTests(SentinelTestCase):
         r = client.post("/api/incidents/999999/resolve", content_type="application/json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(r.status_code, 404)  # past the CSRF check: only the incident is unknown
 
-    def test_only_admins_change_cameras_on_the_devices_page(self):
+    def test_only_admins_change_cameras_on_the_cameras_page(self):
         self.client.force_login(self.operator)
-        self.assertNotContains(self.client.get("/devices"), "+ Camera")
-        self.assertEqual(self.client.post("/devices", {"delete": "cam-lobby"}).status_code, 403)
+        self.assertNotContains(self.client.get("/cameras"), "+ Camera")
+        self.assertEqual(self.client.post("/cameras", {"delete": "cam-lobby"}).status_code, 403)
         self.client.force_login(self.admin)
         form = {"id": "cam-gate", "name": "Main Gate", "feed_type": "CCTV", "location_zone": "Ground Floor - Gate",
                 "stream_url": "", "stream_format": "Simulated"}
-        self.assertContains(self.client.post("/devices?add", {**form, "location_zone": "Gate"}), "Floor - Area")  # validation shown
-        self.assertRedirects(self.client.post("/devices?add", form), "/devices", fetch_redirect_response=False)
-        self.assertContains(self.client.get("/devices"), '<td><b>Main Gate</b>', html=False)
-        self.assertRedirects(self.client.post("/devices", {"delete": "cam-gate"}), "/devices", fetch_redirect_response=False)
-        page = self.client.get("/devices")
+        self.assertContains(self.client.post("/cameras?add", {**form, "location_zone": "Gate"}), "Floor - Area")  # validation shown
+        self.assertRedirects(self.client.post("/cameras?add", form), "/cameras", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/cameras"), '<td><b>Main Gate</b>', html=False)
+        self.assertRedirects(self.client.post("/cameras", {"delete": "cam-gate"}), "/cameras", fetch_redirect_response=False)
+        page = self.client.get("/cameras")
         self.assertNotContains(page, '<td><b>Main Gate</b>', html=False)
         self.assertContains(page, "Camera deleted: Main Gate")
+
+    def test_the_easy_form_makes_the_link_and_the_old_settings_address_leads_to_the_cameras(self):
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.get("/devices?add"), "/cameras?add", fetch_redirect_response=False)
+        form = {"id": "cam-nvr", "name": "NVR 2", "feed_type": "CCTV", "location_zone": "Ground Floor - Gate", "maker": "imou",
+                "camera_ip": "10.0.0.5", "camera_password": "p@ss", "camera_channel": "2", "stream_format": "Simulated"}
+        self.assertContains(self.client.post("/cameras?add", {**form, "camera_ip": "10.0.0"}), "Enter the IP address")
+        self.assertRedirects(self.client.post("/cameras?add", form), "/cameras", fetch_redirect_response=False)
+        made = CameraFeed.objects.get(pk="cam-nvr")
+        self.assertEqual((made.stream_url, made.stream_format),
+                         ("rtsp://admin:p%40ss@10.0.0.5:554/cam/realmonitor?channel=2&subtype=0", "Mjpeg"))
+        self.assertNotContains(self.client.get("/cameras?edit=cam-nvr"), "p%40ss")
 
     def test_a_zone_already_in_use_is_accepted_even_without_the_floor_area_format(self):
         CameraFeed.objects.filter(pk="drone-01").update(location_zone="Zone A")  # an older database's zone names
         self.client.force_login(self.admin)
         form = {"id": "cam-hall", "name": "Hall", "feed_type": "CCTV", "stream_url": "", "stream_format": "Simulated"}
-        self.assertRedirects(self.client.post("/devices?add", {**form, "location_zone": "Zone A"}), "/devices", fetch_redirect_response=False)
+        self.assertRedirects(self.client.post("/cameras?add", {**form, "location_zone": "Zone A"}), "/cameras", fetch_redirect_response=False)
         self.assertEqual(CameraFeed.objects.get(pk="cam-hall").location_zone, "Zone A")
-        self.assertContains(self.client.post("/devices?add", {**form, "id": "cam-x", "location_zone": "Zone Q"}), "already in use")  # new: needs a dash
+        self.assertContains(self.client.post("/cameras?add", {**form, "id": "cam-x", "location_zone": "Zone Q"}), "already in use")  # new: needs a dash
 
     def test_logout_needs_a_post(self):
         self.client.force_login(self.operator)

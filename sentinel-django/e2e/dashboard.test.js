@@ -191,9 +191,9 @@ test('camera tile shows live AI counts and the overlay canvas, then "NO AI DATA"
   await page.context().close();
 });
 
-test('devices: validation errors, add, edit and delete a camera (with confirmation)', async () => {
+test('cameras page: validation errors, add, edit and delete a camera (with confirmation)', async () => {
   const page = await newPage();
-  await page.goto(`${BASE}/devices`);
+  await page.goto(`${BASE}/cameras`);
   await page.getByRole('link', { name: '+ Camera' }).click();
   await page.fill('input[name=id]', 'cam-e2e');
   await page.fill('input[name=name]', 'E2E Gate');
@@ -202,6 +202,7 @@ test('devices: validation errors, add, edit and delete a camera (with confirmati
   await page.getByText('Zone must be "Floor - Area"').waitFor(); // server-side validation, value kept
   assert.equal(await page.inputValue('input[name=name]'), 'E2E Gate');
   await page.fill('input[name=location_zone]', 'Ground Floor - Gate');
+  await page.selectOption('select[name=maker]', ''); // Other: I have the link
   await page.fill('input[name=stream_url]', 'rtsp://user:secret@10.0.0.20/live');
   await page.getByRole('button', { name: 'Save' }).click();
   await page.locator('.toast', { hasText: 'Camera saved: E2E Gate' }).waitFor();
@@ -255,7 +256,7 @@ test('overview: building status, device counts, fire and smoke apart, camera sta
   const status = page.locator('#building-status');
   const agrees = () => page.waitForFunction(() => { // Safe / Warning / Emergency always say what the status banner says
     const pill = document.getElementById('status-pill').textContent.split(' ')[0];
-    return { ALL: 'Building is Safe', MONITORING: 'Warning', ELEVATED: 'Warning', CRITICAL: 'Emergency' }[pill] === document.querySelector('#building-status [data-title]').textContent;
+    return { ALL: 'Building is Safe', MONITORING: 'Needs your attention', ELEVATED: 'Needs your attention', CRITICAL: 'Emergency' }[pill] === document.querySelector('#building-status [data-title]').textContent;
   }, null, POLL);
   await agrees();
   if (await status.locator('[data-title]').textContent() === 'Building is Safe') assert.equal(await status.locator('[data-text]').textContent(), 'No fire or smoke anywhere.');
@@ -280,8 +281,7 @@ test('overview: building status, device counts, fire and smoke apart, camera sta
   await fireSize.waitFor();
   await cams.locator('#camera-detail a', { hasText: /^Open incident #\d+$/ }).waitFor();
   await cams.context().close();
-  await status.locator('[data-title]', { hasText: /^(Emergency|Warning)$/ }).waitFor();
-  await page.locator('#attention .att', { hasText: 'Warehouse' }).first().waitFor(); // the problem is listed under "Needs your attention"
+  await status.locator('[data-title]', { hasText: /^(Emergency|Needs your attention)$/ }).waitFor();
   await agrees();
   assert.match(await status.locator('[data-text]').textContent(), /Warehouse/);
 
@@ -301,7 +301,7 @@ test('overview: building status, device counts, fire and smoke apart, camera sta
   await list.locator('#health-strip .hs', { hasText: 'Database' }).filter({ hasText: 'Healthy' }).waitFor(POLL);
   await list.locator('#health-strip .hs', { hasText: 'AI Models' }).filter({ hasText: 'Healthy' }).waitFor(POLL);
   for (const [name, path] of [['Live Cameras', '/cameras'], ['Incidents', '/incidents'], ['AI Settings', '/ai'],
-    ['System Health', '/notifications'], ['Settings', '/devices'], ['Overview', '/']]) {
+    ['System Health', '/notifications'], ['Overview', '/']]) {
     await list.locator('.sidebar .nav-link', { has: list.getByText(name, { exact: true }) }).click(); // every menu item opens its page
     await list.waitForURL(`${BASE}${path}`);
     assert.equal(await list.locator('.sidebar .nav-link[aria-current="page"] .nav-label').textContent(), name); // and is the highlighted one
@@ -317,7 +317,7 @@ test('accessibility basics and no broken routes on every page, also at phone wid
     const page = await newPage();
     await page.setViewportSize({ width, height: 900 });
     for (const path of ['/', '/cameras', '/incidents', '/ai',
-      '/notifications', '/devices', '/devices?add']) {
+      '/notifications', '/cameras?add']) {
       const response = await page.goto(`${BASE}${path}`);
       assert.equal(response.status(), 200, path);
       await page.waitForLoadState('networkidle').catch(() => undefined); // the live stream keeps one request open

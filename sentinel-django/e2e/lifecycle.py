@@ -168,7 +168,7 @@ def main() -> int:
         check("7. AI stopped: /api/ai/status online=false (banner: MONITORING DEGRADED / AI OFFLINE, never nominal)", took is not None,
               f"{took:.1f} s" if took else "")
         took = until("silence -> Offline", lambda: camera_status() == "Offline", 30)
-        check("   no frames without the AI: camera Offline again (camera-lost alarm path)", took is not None, f"{took:.1f} s" if took else "")
+        check("   no frames without the AI: camera Offline again (camera-lost alert path)", took is not None, f"{took:.1f} s" if took else "")
         log("restarting the AI service")
         ai.start()
         took = until("AI online and frames again", lambda: camera_status() == "Online" and api("GET", "/api/ai/status")[1]["online"], 150)
